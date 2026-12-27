@@ -1,0 +1,45 @@
+{
+  "name": "node-red-contrib-popnow",
+  "version": "0.1.0",
+  "description": "Official Node-RED nodes for the PopNow API: generate AI video, images, music, speech, and chat with direct USD billing.",
+  "license": "MIT",
+  "author": "PopNow AI, LLC <support@popnow.ai>",
+  "homepage": "https://popnow.ai",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/popnow-ai/node-red-contrib-popnow.git"
+  },
+  "bugs": {
+    "url": "https://github.com/popnow-ai/node-red-contrib-popnow/issues"
+  },
+  "keywords": [
+    "node-red",
+    "popnow",
+    "ai",
+    "video",
+    "image",
+    "audio",
+    "tts",
+    "chat"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "node-red": {
+    "version": ">=3.0.0",
+    "nodes": {
+      "popnow-config": "nodes/popnow-config.js",
+      "popnow": "nodes/popnow.js"
+    }
+  },
+  "files": [
+    "lib/",
+    "nodes/",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

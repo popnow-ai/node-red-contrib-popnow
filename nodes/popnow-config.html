@@ -1,0 +1,35 @@
+<script type="text/javascript">
+  RED.nodes.registerType('popnow-config', {
+    category: 'config',
+    defaults: {
+      name: { value: '' },
+      baseUrl: { value: 'https://api.popnow.ai', required: true }
+    },
+    credentials: {
+      apiKey: { type: 'password' }
+    },
+    label: function () {
+      return this.name || this.baseUrl || 'PopNow API';
+    }
+  });
+</script>
+
+<script type="text/html" data-template-name="popnow-config">
+  <div class="form-row">
+    <label for="node-config-input-name"><i class="fa fa-tag"></i> Name</label>
+    <input type="text" id="node-config-input-name" placeholder="PopNow Production">
+  </div>
+  <div class="form-row">
+    <label for="node-config-input-apiKey"><i class="fa fa-key"></i> API Key</label>
+    <input type="password" id="node-config-input-apiKey" placeholder="sk-popnow-... (or use POPNOW_API_KEY env)">
+  </div>
+  <div class="form-row">
+    <label for="node-config-input-baseUrl"><i class="fa fa-globe"></i> Base URL</label>
+    <input type="text" id="node-config-input-baseUrl" placeholder="https://api.popnow.ai">
+  </div>
+</script>
+
+<script type="text/html" data-help-name="popnow-config">
+  <p>Stores credentials for authenticating with the <a href="https://popnow.ai" target="_blank" rel="noopener noreferrer">PopNow API</a>.</p>
+  <p>If API Key is left empty, the node falls back to the <code>POPNOW_API_KEY</code> environment variable.</p>
+</script>

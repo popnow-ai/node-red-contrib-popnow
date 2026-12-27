@@ -1,0 +1,75 @@
+<script type="text/javascript">
+  RED.nodes.registerType('popnow', {
+    category: 'PopNow',
+    color: '#2563EB',
+    defaults: {
+      name: { value: '' },
+      server: { value: '', type: 'popnow-config', required: true },
+      operation: { value: 'generate' },
+      model: { value: 'alibaba/z-image-turbo/text-to-image' },
+      pollIntervalMs: { value: 2000 },
+      timeoutMs: { value: 600000 }
+    },
+    inputs: 1,
+    outputs: 1,
+    icon: 'font-awesome/fa-bolt',
+    label: function () {
+      return this.name || ('PopNow ' + (this.operation || 'generate'));
+    }
+  });
+</script>
+
+<script type="text/html" data-template-name="popnow">
+  <div class="form-row">
+    <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+    <input type="text" id="node-input-name" placeholder="PopNow">
+  </div>
+  <div class="form-row">
+    <label for="node-input-server"><i class="fa fa-key"></i> Account</label>
+    <input type="text" id="node-input-server">
+  </div>
+  <div class="form-row">
+    <label for="node-input-operation"><i class="fa fa-cogs"></i> Operation</label>
+    <select id="node-input-operation">
+      <option value="generate">Generate (Create + Wait)</option>
+      <option value="quote">Quote USD Cost</option>
+      <option value="createTask">Create Task (Async)</option>
+      <option value="getTask">Get Task Info</option>
+      <option value="listModels">List Models</option>
+      <option value="getUsage">Get USD Usage</option>
+      <option value="chat">Chat Completions</option>
+    </select>
+  </div>
+  <div class="form-row">
+    <label for="node-input-model"><i class="fa fa-cube"></i> Model</label>
+    <input type="text" id="node-input-model" placeholder="alibaba/z-image-turbo/text-to-image">
+  </div>
+  <div class="form-row">
+    <label for="node-input-pollIntervalMs"><i class="fa fa-clock-o"></i> Poll (ms)</label>
+    <input type="number" id="node-input-pollIntervalMs" placeholder="2000">
+  </div>
+  <div class="form-row">
+    <label for="node-input-timeoutMs"><i class="fa fa-hourglass-end"></i> Timeout (ms)</label>
+    <input type="number" id="node-input-timeoutMs" placeholder="600000">
+  </div>
+</script>
+
+<script type="text/html" data-help-name="popnow">
+  <p>Calls the <a href="https://popnow.ai" target="_blank" rel="noopener noreferrer">PopNow API</a> for AI video, image, music, speech, and chat generation using direct USD pay-as-you-go billing.</p>
+  <h3>Inputs</h3>
+  <dl class="message-properties">
+    <dt>payload <span class="property-type">string | object</span></dt>
+    <dd>Prompt string or model input object. Can also be supplied via <code>msg.input</code>.</dd>
+    <dt class="optional">operation <span class="property-type">string</span></dt>
+    <dd>Overrides the selected node operation.</dd>
+    <dt class="optional">model <span class="property-type">string</span></dt>
+    <dd>Overrides the configured model identifier.</dd>
+    <dt class="optional">idempotencyKey <span class="property-type">string</span></dt>
+    <dd>Sent as <code>Idempotency-Key</code> when creating tasks.</dd>
+  </dl>
+  <h3>Outputs</h3>
+  <dl class="message-properties">
+    <dt>payload <span class="property-type">object | array</span></dt>
+    <dd>Unwrapped PopNow API response data (or chat completion object for <code>chat</code>).</dd>
+  </dl>
+</script>
