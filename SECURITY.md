@@ -13,3 +13,4 @@ Include the affected package version, a clear description of the issue, and step
 
 - Store your PopNow API key in the encrypted `popnow-config` credentials field or in the `POPNOW_API_KEY` environment variable rather than hardcoding it in Node-RED flow JSON exports.
 - Do not log `Authorization` headers or short-lived asset URLs in debug nodes in shared environments.
+- Use an HTTPS base URL without credentials, a query or a fragment. Plain HTTP is accepted only for loopback testing. The client does not follow redirects or automatically retry task submissions.

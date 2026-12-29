@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { inspect } = require('node:util');
 
 const { PopNowClient, PopNowError } = require('../lib/client');
 const registerConfig = require('../nodes/popnow-config');
@@ -197,4 +198,116 @@ test('Node-RED nodes register and execute generate and chat operations', async (
   );
   assert.equal(doneErr, undefined);
   assert.equal(chatMsg.payload.choices[0].message.content, 'Hello Node-RED');
+});
+
+test('normalizes a proxy prefix and sends one bearer header without putting the key in the URL', async () => {
+  const apiKey = 'fixture-key';
+  let sent;
+  const client = new PopNowClient({
+    apiKey: `  ${apiKey}  `,
+    baseUrl: ' https://example.test/proxy/// ',
+    fetchImpl: async (url, init) => {
+      sent = { url, init };
+      return makeJsonResponse({ code: 200, data: [] });
+    },
+  });
+  await client.listModels({ provider: 'A+B & C', modality: '' });
+  assert.equal(sent.url, 'https://example.test/proxy/api/v1/models?provider=A%2BB+%26+C');
+  assert.equal(sent.init.headers.Authorization, `Bearer ${apiKey}`);
+  assert.equal(sent.init.redirect, 'manual');
+  assert.ok(!inspect(client).includes(apiKey) && !JSON.stringify(client).includes(apiKey));
+});
+
+test('rejects ambiguous base URLs and invalid keys without echoing them', () => {
+  const apiKey = 'fixture-invalid';
+  for (const baseUrl of ['relative', 'http://example.test', 'http://127.example.test',
+    `https://user:${apiKey}@example.test`, 'https://example.test?q=1', 'https://example.test#fragment']) {
+    assert.throws(() => new PopNowClient({ apiKey, baseUrl }), (err) => !inspect(err).includes(apiKey));
+  }
+  assert.throws(() => new PopNowClient({ apiKey: `${apiKey}\r\nx` }), /Invalid characters/);
+  assert.throws(() => new PopNowClient({ apiKey, timeoutMs: Infinity }), /timeout/);
+  assert.equal(new PopNowClient({ apiKey, baseUrl: 'http://[::1]:9000/' }).baseUrl, 'http://[::1]:9000');
+});
+
+test('HTTP and envelope errors redact echoed keys while keeping safe diagnostics', async () => {
+  const apiKey = 'fixture-echo';
+  for (const [status, body] of [
+    [401, { error: { message: `Bearer ${apiKey} rejected ${apiKey}` } }],
+    [200, { msg: `Bearer ${apiKey} rejected` }],
+  ]) {
+    const client = new PopNowClient({
+      apiKey,
+      fetchImpl: async () => makeJsonResponse({ ...body, code: 401, request_id: `req-${apiKey}` }, status),
+    });
+    await assert.rejects(client.getUsage(), (err) => {
+      assert.ok(err instanceof PopNowError);
+      assert.equal(err.statusCode, status === 200 ? null : status);
+      assert.equal(err.code, 401);
+      assert.match(err.message, /rejected/);
+      assert.ok(!inspect(err).includes(apiKey) && !JSON.stringify(err).includes(apiKey));
+      return true;
+    });
+  }
+});
+
+test('a non-JSON 503 does not replay a task creation or expose the raw key', async () => {
+  let calls = 0;
+  const client = new PopNowClient({
+    apiKey: 'fixture-gateway',
+    fetchImpl: async (_, { headers }) => {
+      calls++;
+      return new Response(`unavailable ${headers.Authorization}`, { status: 503 });
+    },
+  });
+  await assert.rejects(client.createTask({ model: 'test', input: {} }),
+    (err) => err.statusCode === 503 && !inspect(err).includes('fixture-gateway'));
+  assert.equal(calls, 1);
+});
+
+test('request timeout aborts a stalled response body and does not retry', async () => {
+  let attempts = 0;
+  const client = new PopNowClient({
+    apiKey: 'fixture-timeout',
+    timeoutMs: 10,
+    fetchImpl: async (_, { signal, headers }) => {
+      attempts++;
+      return {
+        text: () => new Promise((_, reject) => {
+          signal.addEventListener('abort', () => reject(new Error(headers.Authorization)), { once: true });
+        }),
+      };
+    },
+  });
+  await assert.rejects(client.getTask('t'), (err) =>
+    err instanceof PopNowError && /timed out/.test(err.message) && !inspect(err).includes('fixture-timeout'));
+  assert.equal(attempts, 1);
+});
+
+test('an expired poll budget never starts another request', async () => {
+  let calls = 0;
+  const client = new PopNowClient({
+    apiKey: 'fixture-deadline',
+    fetchImpl: async () => {
+      calls++;
+      return makeJsonResponse({ code: 200, data: { state: 'running' } });
+    },
+  });
+  await assert.rejects(client.waitForTask('t', { timeoutMs: 0 }), /Timed out/);
+  assert.equal(calls, 0);
+});
+
+test('the Node-RED error callback never receives a transport error containing credentials', async () => {
+  const RED = createMockRed();
+  registerPopNow(RED);
+  RED.nodes._addNode('cfg', { getApiKey: () => 'fixture-transport' });
+  const Node = RED.types.get('popnow').ctor;
+  const node = new Node({ server: 'cfg', operation: 'getUsage' });
+  node._fetchImpl = async (_, { headers }) => {
+    throw new Error('network failure', { cause: new Error(headers.Authorization) });
+  };
+  let failure;
+  await node._handlers.input({}, () => assert.fail('no output expected'), (err) => { failure = err; });
+  assert.ok(failure instanceof PopNowError);
+  assert.equal(node.statuses.at(-1).text, 'error');
+  assert.ok(!inspect([failure, node.statuses], { depth: null }).includes('fixture-transport'));
 });
